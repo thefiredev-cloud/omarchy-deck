@@ -2,13 +2,36 @@
 
 Omarchy Deck turns JSON files on your own Linux box into a status board and touch remote for a browser, a wall phone, an iPhone, an Apple Watch and AI agents.
 
-![Omarchy Deck architecture](architecture.svg)
-
-The diagram is generated with [Archify](https://github.com/tt-a1i/archify) from [architecture.archify.json](architecture.archify.json). Every box cites the source files it describes, pinned to one commit.
+```mermaid
+flowchart LR
+  subgraph b0["Your Linux server"]
+    collectors["Collectors<br/>Python scripts on systemd timers"]
+    feeds[("Feed files<br/>JSON in the status directory")]
+    server["Deck server<br/>Rust, axum, loopback :8796"]
+    guard["Role gate<br/>owner, guest allowlist, desk viewer"]
+    mcp["Feeds MCP server<br/>Python, FastMCP, read-only"]
+  end
+  public["Public data<br/>NOAA, FRED, Census, surf buoys"]
+  ha["Home Assistant<br/>REST on your LAN"]
+  web["Web deck<br/>browser or wall phone, no framework"]
+  ios["iPhone and iPad app<br/>SwiftUI"]
+  watch["Apple Watch<br/>fixed actions via the phone"]
+  agent["AI agent<br/>any MCP client"]
+  public -->|"HTTPS fetch"| collectors
+  collectors -->|"write JSON"| feeds
+  feeds ==>|"read, age, stale flag"| server
+  feeds -->|"read"| mcp
+  server -.->|"states, scripts"| ha
+  guard -->|"allow or 403"| server
+  server ==>|"HTTPS via proxy"| web
+  server -->|"HTTPS via proxy"| ios
+  ios -->|"fixed actions"| watch
+  mcp -->|"stdio tools"| agent
+```
 
 ## 1. Collectors write files
 
-Python scripts run on systemd user timers. Each one fetches public data (NOAA buoys, FRED rates, Census tables, surf cams) and writes one JSON file under `~/.meshvault/status/`. The file carries `t`, `refresh`, `src` and `errors`, so a reader can tell how old it is and what failed.
+Python scripts run on systemd user timers. Each one fetches public data (NOAA buoys, FRED rates, Census tables, surf cams) and writes one JSON file into the status directory (a `~/.kodros/status`-style folder on local disk). The file carries `t`, `refresh`, `src` and `errors`, so a reader can tell how old it is and what failed.
 
 Source: `web/scripts/deck-feed-*`, `web/scripts/install-ops-feeds`, `web/rust/src/sources.rs`.
 

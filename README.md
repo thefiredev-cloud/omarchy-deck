@@ -17,7 +17,32 @@ If you run open models locally (for example gpt-oss or Llama on llama.cpp or vLL
 
 One Rust server reads JSON files that collectors write on your own box, and serves them to a browser, a phone, a watch and AI agents.
 
-![Architecture](docs/architecture.svg)
+```mermaid
+flowchart LR
+  subgraph b0["Your Linux server"]
+    collectors["Collectors<br/>Python scripts on systemd timers"]
+    feeds[("Feed files<br/>JSON in the status directory")]
+    server["Deck server<br/>Rust, axum, loopback :8796"]
+    guard["Role gate<br/>owner, guest allowlist, desk viewer"]
+    mcp["Feeds MCP server<br/>Python, FastMCP, read-only"]
+  end
+  public["Public data<br/>NOAA, FRED, Census, surf buoys"]
+  ha["Home Assistant<br/>REST on your LAN"]
+  web["Web deck<br/>browser or wall phone, no framework"]
+  ios["iPhone and iPad app<br/>SwiftUI"]
+  watch["Apple Watch<br/>fixed actions via the phone"]
+  agent["AI agent<br/>any MCP client"]
+  public -->|"HTTPS fetch"| collectors
+  collectors -->|"write JSON"| feeds
+  feeds ==>|"read, age, stale flag"| server
+  feeds -->|"read"| mcp
+  server -.->|"states, scripts"| ha
+  guard -->|"allow or 403"| server
+  server ==>|"HTTPS via proxy"| web
+  server -->|"HTTPS via proxy"| ios
+  ios -->|"fixed actions"| watch
+  mcp -->|"stdio tools"| agent
+```
 
 1. **Collectors write files.** Python scripts on systemd timers fetch public data and write one JSON file each, with `t`, `refresh`, `src` and `errors`.
 2. **The server reads them on request.** It trims each file to the fields the page uses and adds `age` and `stale`. Old or missing feeds say "Out of date" or "Not reporting", never zero.
