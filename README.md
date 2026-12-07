@@ -13,43 +13,20 @@ A self-hosted status board and touch remote for the machines you run yourself. O
 
 If you run open models locally (for example gpt-oss or Llama on llama.cpp or vLLM), the Cluster card shows the model server's state from a feed file. The deck itself runs no model.
 
-## Architecture
-
-```mermaid
-flowchart LR
-  subgraph host["Your Linux server (on-prem)"]
-    col["Collectors<br/>Python + systemd timers"]
-    feeds[("Feed files<br/>JSON on local disk")]
-    srv["Deck server<br/>Rust, axum"]
-    mcp["MCP server<br/>Python, read-only"]
-    svc["Local services<br/>Home Assistant, model server"]
-  end
-  pub["Public data<br/>NOAA, FRED, Census"]
-  web["Web deck<br/>browser or wall phone"]
-  ios["iPhone and iPad app"]
-  watch["Apple Watch"]
-  agent["AI agent<br/>MCP client"]
-  pub -->|"HTTPS fetch"| col
-  col -->|"write"| feeds
-  feeds -->|"read"| srv
-  feeds -->|"read"| mcp
-  srv <-->|"loopback"| svc
-  srv -->|"HTTPS via proxy, token cookie"| web
-  srv -->|"HTTPS via proxy, token cookie"| ios
-  ios -->|"fixed actions"| watch
-  mcp -->|"stdio"| agent
-```
-
-Static copy: [docs/architecture.svg](docs/architecture.svg).
-
 ## How it works
 
-1. Collectors run on systemd timers. Each one writes a single JSON file with `t` (epoch seconds), `refresh` (period in seconds), `src` (sources it read) and `errors` (sources that failed).
-2. The deck server reads those files on request, trims each to the fields its page uses, and adds `age` and `stale`. A missing or old feed shows as "Not reporting" or "Out of date", never as zero.
-3. Controls (media keys, workspace switch, Home Assistant scripts) go through a fixed allowlist. The client sends an index or a name from that list, such as a key macro index or a house action with its entity id. The server refuses anything off the list before it runs a command or calls Home Assistant. Each press is rate limited and logged.
-4. The Pad page is a trackpad and keyboard over a WebSocket. The server starts a small input agent per session that writes to `ydotoold` on Linux hosts or Quartz on the Mac mini.
-5. The iOS app is a native shell around the same web deck. Each server gets its own WebKit data store, the token is used once to get a session cookie, and an offline sample deck works with no server.
-6. The MCP server gives AI agents read-only tools over the same feed files. It never writes and never opens a network connection.
+One Rust server reads JSON files that collectors write on your own box, and serves them to a browser, a phone, a watch and AI agents.
+
+![Architecture](docs/architecture.svg)
+
+1. **Collectors write files.** Python scripts on systemd timers fetch public data and write one JSON file each, with `t`, `refresh`, `src` and `errors`.
+2. **The server reads them on request.** It trims each file to the fields the page uses and adds `age` and `stale`. Old or missing feeds say "Out of date" or "Not reporting", never zero.
+3. **A role gate runs first.** The token cookie names the owner, a guest or a desk viewer. Guests only reach an allowlist. Everything else is 403 before the route runs.
+4. **Controls are indexes, not commands.** Keys, workspace switches and Home Assistant scripts come from fixed tables on the server. Each press is rate limited and logged.
+5. **The Pad is a trackpad over a WebSocket.** The server starts one small input agent per session (`ydotoold` on Linux, Quartz on the Mac).
+6. **Four front ends, one server.** Web deck, iPhone and iPad app, Apple Watch actions through the phone, and a read-only MCP server for AI agents that never writes and never opens a network connection.
+
+Full walkthrough with source paths: [docs/architecture.md](docs/architecture.md).
 
 ## Repository layout
 
