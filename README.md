@@ -1,15 +1,29 @@
 # Omarchy Deck
 
-A self-hosted status board and touch remote for the machines you run yourself. One small Rust server on your own Linux box turns local JSON feeds into a dashboard for a browser, a wall-mounted phone, an iPhone or iPad, an Apple Watch and AI agents.
+Self-hosted Rust status board, touch remote, iPhone/iPad/Apple Watch app, and read-only MCP server that turn local JSON feeds on your Linux box into one control surface.
+
+Built by [Osterkamp Solutions](https://osterkampsolutions.com).
 
 ![Today page with sample data](docs/web-today-sample.png)
 
+## Quickstart
+
+Run the web deck locally on bundled sample data (requires Rust and Bash):
+
+```sh
+(cd web/rust && cargo build --release)
+web/scripts/run-sample.sh
+# open the printed http://127.0.0.1:18796/?t=... link
+```
+
+Full build instructions, including the Xcode build, the Linux xtool build, and production install: [BUILD.md](BUILD.md).
+
 ## What it needs and where data goes
 
-- Hardware: any Linux server with systemd. It needs no GPU and no VRAM. The release binary carries the whole web UI inside it. Built and tested on x86-64.
-- Data stays on the box. Collectors write JSON files to local disk. The server reads those files and talks to services on loopback or your LAN (Home Assistant, a local model server, the agent gateway).
-- Outbound calls are limited to what you install and the weather lookup. Collectors fetch public data (NOAA buoys, FRED rates, Census tables). Weather tries the Omarchy weather script first, which uses wttr.in. If that fails, it tries Home Assistant's forecast, then Open-Meteo (api.open-meteo.com), which receives the place's latitude and longitude. Nothing else leaves the machine by default.
-- Phones and tablets reach the server over HTTPS on your own network or VPN. Access is a token you create on the server.
+- **Hardware:** any Linux server with systemd. It needs no GPU and no VRAM. The release binary carries the whole web UI inside it. Built and tested on x86-64.
+- **Data stays on the box:** collectors write JSON files to local disk. The server reads those files and talks to services on loopback or your LAN (Home Assistant, a local model server, the agent gateway).
+- **Outbound calls:** limited to what you install and the weather lookup. Collectors fetch public data (NOAA buoys, FRED rates, Census tables). Weather tries the Omarchy weather script first, which uses wttr.in. If that fails, it tries Home Assistant's forecast, then Open-Meteo (api.open-meteo.com), which receives the place's latitude and longitude. Nothing else leaves the machine by default.
+- **Access:** phones and tablets reach the server over HTTPS on your own network or VPN using a token you create on the server.
 
 If you run open models locally (for example gpt-oss or Llama on llama.cpp or vLLM), the Cluster card shows the model server's state from a feed file. The deck itself runs no model.
 
@@ -62,22 +76,12 @@ Static copy: [docs/architecture.svg](docs/architecture.svg).
 
 ## Stack
 
-- Server: Rust 2021, axum 0.8, tokio, reqwest with rustls. Plain HTML, CSS and JavaScript with no framework and no CDN; hls.js is vendored.
-- Collectors: Python 3 standard library, systemd user timers.
-- iOS: SwiftUI, WKWebView, StoreKit, WatchConnectivity. iOS 18 and watchOS 11 or later.
-- MCP: Python with FastMCP over stdio.
+- **Server:** Rust 2021, axum 0.8, tokio, reqwest with rustls. Plain HTML, CSS and JavaScript with no framework and no CDN; hls.js is vendored.
+- **Collectors:** Python 3 standard library, systemd user timers.
+- **iOS:** SwiftUI, WKWebView, StoreKit, WatchConnectivity. iOS 18 and watchOS 11 or later.
+- **MCP:** Python with FastMCP over stdio.
 
-## Build and run
-
-Run the web deck on sample data:
-
-```sh
-(cd web/rust && cargo build --release)
-web/scripts/run-sample.sh
-# open the printed http://127.0.0.1:18796/?t=... link
-```
-
-Run the tests:
+## Tests
 
 ```sh
 (cd web/rust && cargo test --locked && cargo clippy --all-targets --locked)
@@ -85,8 +89,6 @@ Run the tests:
 (cd mcp && python3 -m venv .venv && .venv/bin/pip install -r requirements.txt && .venv/bin/python -m unittest discover -s tests)
 (cd ios && bash scripts/linux-test.sh)
 ```
-
-Full steps, including the Xcode build, the Linux xtool build and production install: [BUILD.md](BUILD.md).
 
 ## Limits
 
